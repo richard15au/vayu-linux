@@ -15,3 +15,8 @@ backups/
 firmware/
 *.img
 
+# Local kernel sources and build artifacts (never commit)
+build/
+.cache/
+
+
