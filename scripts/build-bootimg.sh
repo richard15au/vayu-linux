@@ -6,6 +6,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 
 PANELS=(tianma huaxing)
+DTBO_LABELS="$REPO_ROOT/config/dtb/dtbo-labels.txt"
 CMDLINE="root=LABEL=vayu-root rw rootwait console=tty0 clk_ignore_unused pd_ignore_unused"
 # Fastboot offsets verified for the Xiaomi Poco X3 Pro (vayu).
 PAGESIZE=4096
@@ -141,12 +142,61 @@ if [[ "$INITRD_SRC" != "$OUT_DIR/initrd.img" ]]; then
 fi
 INITRD="$OUT_DIR/initrd.img"
 
+patch_vayu_dtb() {
+  local dtb="$1"
+  # Only patch real compiled FDT binaries (skip dummy fixture files in unit tests).
+  command -v fdtput >/dev/null 2>&1 && command -v fdtget >/dev/null 2>&1 && command -v dtc >/dev/null 2>&1 || return 0
+  fdtget "$dtb" / compatible >/dev/null 2>&1 || return 0
+
+  # PON reboot modes so 'reboot bootloader' / 'reboot recovery' work from Linux.
+  local pon="/soc@0/spmi@c440000/pmic@0/pon@800"
+  if fdtget "$dtb" "$pon" compatible >/dev/null 2>&1; then
+    fdtput -t u "$dtb" "$pon" mode-bootloader 2
+    fdtput -t u "$dtb" "$pon" mode-recovery 1
+  fi
+
+  # /__symbols__ sinks so Qualcomm ABL's Android dtbo overlay applies without Load Error.
+  if [[ -f "$DTBO_LABELS" ]]; then
+    local max ph label
+    max=$(dtc -I dtb -O dts "$dtb" 2>/dev/null | grep -oE 'phandle = <0x[0-9a-f]+>' | grep -oE '0x[0-9a-f]+' | sort -u | while read -r p; do echo $((p)); done | sort -n | tail -1 || echo 0)
+    ph=$(( ${max:-0} + 1 ))
+    fdtput -c "$dtb" /vayu-dtbo-sink
+    fdtput -c "$dtb" /__symbols__ 2>/dev/null || true
+    while IFS= read -r label || [[ -n "$label" ]]; do
+      [[ -n "$label" ]] || continue
+      fdtput -c "$dtb" "/vayu-dtbo-sink/sink-$label"
+      fdtput -t u "$dtb" "/vayu-dtbo-sink/sink-$label" phandle "$ph"
+      fdtput -t s "$dtb" /__symbols__ "$label" "/vayu-dtbo-sink/sink-$label"
+      ph=$((ph + 1))
+    done < "$DTBO_LABELS"
+  fi
+
+  # UFS interconnect votes and HS-G4 Rate A to prevent UFS I/O hangs on sm8150 vayu.
+  local ufshc="/soc@0/ufshc@1d84000"
+  if fdtget "$dtb" "$ufshc" compatible >/dev/null 2>&1; then
+    if ! fdtget "$dtb" "$ufshc" interconnects >/dev/null 2>&1; then
+      local a1 mc gem cn
+      a1=$(fdtget -t x "$dtb" /soc@0/interconnect@16e0000 phandle 2>/dev/null || true)
+      mc=$(fdtget -t x "$dtb" /soc@0/interconnect@163a000 phandle 2>/dev/null || true)
+      gem=$(fdtget -t x "$dtb" /soc@0/interconnect@9680000 phandle 2>/dev/null || true)
+      cn=$(fdtget -t x "$dtb" /soc@0/interconnect@1500000 phandle 2>/dev/null || true)
+      if [[ -n "$a1" && -n "$mc" && -n "$gem" && -n "$cn" ]]; then
+        fdtput -t x "$dtb" "$ufshc" interconnects "$a1" 3 0 "$mc" 1 0 "$gem" 0 0 "$cn" 2f 0
+        fdtput -t s "$dtb" "$ufshc" interconnect-names ufs-ddr cpu-ufs
+      fi
+    fi
+    fdtput -t s "$dtb" "$ufshc" limit-gear-rate rate-a
+  fi
+}
+
 for panel in "${PANELS[@]}"; do
-  cat "$KERNEL_DIR/Image.gz" "$KERNEL_DIR/dtbs/sm8150-xiaomi-vayu-$panel.dtb" > "$TMP_DIR/Image.gz-dtb"
+  cp "$KERNEL_DIR/dtbs/sm8150-xiaomi-vayu-$panel.dtb" "$TMP_DIR/vayu-$panel.dtb"
+  patch_vayu_dtb "$TMP_DIR/vayu-$panel.dtb"
+  cat "$KERNEL_DIR/Image.gz" "$TMP_DIR/vayu-$panel.dtb" > "$TMP_DIR/Image.gz-dtb"
   "${MKBOOTIMG_ENV[@]}" mkbootimg --kernel "$TMP_DIR/Image.gz-dtb" --ramdisk "$INITRD" --cmdline "$CMDLINE" \
     --pagesize "$PAGESIZE" --base "$BASE" --kernel_offset "$KERNEL_OFFSET" \
     --ramdisk_offset "$RAMDISK_OFFSET" --second_offset "$SECOND_OFFSET" \
-    --tags_offset "$TAGS_OFFSET" --output "$OUT_DIR/boot-$panel.img"
+    --tags_offset "$TAGS_OFFSET" --header_version 0 --output "$OUT_DIR/boot-$panel.img"
   [[ -s "$OUT_DIR/boot-$panel.img" ]] || die "mkbootimg produced no output: $OUT_DIR/boot-$panel.img"
 done
 
