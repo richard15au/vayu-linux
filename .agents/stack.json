@@ -1,10 +1,14 @@
 {
   "commands": {
-    "typecheck": "npm run typecheck",
-    "lint": "npm run lint",
-    "test": "npm test"
+    "typecheck": "bash -n scripts/*.sh tests/*.sh",
+    "lint": "bash -c 'if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh tests/*.sh; else bash -n scripts/*.sh tests/*.sh; fi'",
+    "test": "bash tests/test_backup_preflight.sh"
   },
-  "extra_allowed": [],
+  "extra_allowed": [
+    "chmod +x scripts/*.sh tests/*.sh",
+    "bash -n scripts/*.sh tests/*.sh",
+    "bash tests/test_backup_preflight.sh"
+  ],
   "model": "",
   "fallback_models": [],
   "base_url": "",
