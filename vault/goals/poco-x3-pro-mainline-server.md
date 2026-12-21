@@ -1,7 +1,7 @@
 ---
 title: Port Mainline Linux to Poco X3 Pro (vayu) as a Headless Server
 date: 2026-12-21
-status: active
+status: done
 tags: [goal, mainline-linux, vayu, sm8150, home-server]
 ---
 
