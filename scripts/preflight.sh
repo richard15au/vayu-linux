@@ -2,6 +2,9 @@
 # Verify a rooted Xiaomi Poco X3 Pro (vayu) is reachable over adb and write a device report.
 set -euo pipefail
 
+# Stop Windows Git Bash from rewriting Android paths such as /dev/block/by-name.
+export MSYS_NO_PATHCONV=1
+
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 OUT_DIR="$REPO_ROOT/backups/$(date +%Y%m%d-%H%M%S)"

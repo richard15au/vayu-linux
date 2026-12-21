@@ -2,6 +2,9 @@
 # Dump critical vayu partitions and Qualcomm firmware blobs into a verifiable backup directory.
 set -euo pipefail
 
+# Stop Windows Git Bash from rewriting Android paths such as /vendor/firmware.
+export MSYS_NO_PATHCONV=1
+
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 OUT_DIR="$REPO_ROOT/backups/$(date +%Y%m%d-%H%M%S)"
