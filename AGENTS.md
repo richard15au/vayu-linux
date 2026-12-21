@@ -46,4 +46,4 @@ python3 .agents/plugins/rich-plugin/scripts/omniroute_worker.py --role docs "<ta
 - `vault/architecture/` — architecture notes.
 - `.agents/stack.json` — project `typecheck`, `lint`, and `test` commands (update once the project's language/build tooling is chosen).
 - Use Conventional Commits on feature branches (`feat/<spec-name>`); never push directly to `main`.
-- After implementation, review diff minimality with `ponytail-review` and run all checks in `.agents/stack.json`.
+- After implementation, review diff minimality with `ponytail-review`, run all checks in `.agents/stack.json`, open a PR linking the spec and changelog, and auto-merge (`gh pr merge --squash --delete-branch`) once all checks pass.

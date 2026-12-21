@@ -2,12 +2,13 @@
   "commands": {
     "typecheck": "bash -n scripts/*.sh tests/*.sh",
     "lint": "bash -c 'if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh tests/*.sh; else bash -n scripts/*.sh tests/*.sh; fi'",
-    "test": "bash tests/test_backup_preflight.sh"
+    "test": "bash -c 'for t in tests/test_*.sh; do bash \"$t\" || exit 1; done'"
   },
   "extra_allowed": [
     "chmod +x scripts/*.sh tests/*.sh",
     "bash -n scripts/*.sh tests/*.sh",
-    "bash tests/test_backup_preflight.sh"
+    "bash tests/test_backup_preflight.sh",
+    "bash tests/test_kernel_build.sh"
   ],
   "model": "",
   "fallback_models": [],
