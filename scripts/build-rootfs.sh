@@ -315,6 +315,12 @@ echo "build-rootfs: configuring Docker runtime and health CLI"
 sudo bash "$SCRIPT_DIR/configure-containers.sh" --rootfs "$ROOTFS_DIR" --user "$ADMIN_USER"
 
 echo "build-rootfs: generating initramfs for $KREL"
+sudo mkdir -p "$ROOTFS_DIR/etc/initramfs-tools/conf.d"
+sudo tee "$ROOTFS_DIR/etc/initramfs-tools/conf.d/vayu.conf" >/dev/null <<'EOF'
+# UFS, ext4 and USB/PHY drivers are built into the sm8150 kernel; keep initrd lean for ABL.
+MODULES=list
+COMPRESS=zstd
+EOF
 chroot_run update-initramfs -c -k "$KREL"
 INITRD_SRC="$ROOTFS_DIR/boot/initrd.img-$KREL"
 [[ -s "$INITRD_SRC" ]] || die "update-initramfs did not create $INITRD_SRC"
