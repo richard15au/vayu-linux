@@ -306,7 +306,7 @@ EOF
 chroot_run systemctl enable ssh NetworkManager vayu-resize-root.service
 
 echo "build-rootfs: configuring networking, SSH hardening and firewall"
-sudo bash "$SCRIPT_DIR/configure-network.sh" "${NETWORK_ARGS[@]}"
+sudo bash "$SCRIPT_DIR/configure-network.sh" --rootfs "$ROOTFS_DIR" "${NETWORK_ARGS[@]}"
 
 echo "build-rootfs: configuring battery charge limit and UPS power guard"
 sudo bash "$SCRIPT_DIR/configure-power.sh" --rootfs "$ROOTFS_DIR"
