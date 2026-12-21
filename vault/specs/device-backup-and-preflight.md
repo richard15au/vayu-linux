@@ -52,8 +52,8 @@ CLI scripts (POSIX/Bash, `set -euo pipefail`):
 - `tests/test_backup_preflight.sh`
 
 ## Tasks (orchestrator ticks these off as it goes)
-- [ ] Configure `.gitignore` and `.agents/stack.json`
-- [ ] Implement `scripts/preflight.sh`, `scripts/backup-device.sh`, and `scripts/restore-boot.sh`
-- [ ] Implement mocked test suite `tests/test_backup_preflight.sh` and verify all checks pass
-- [ ] Review diff minimality and run checks
-- [ ] Write changelog note in `vault/changelog/`
+- [x] Configure `.gitignore` and `.agents/stack.json`
+- [x] Implement `scripts/preflight.sh`, `scripts/backup-device.sh`, and `scripts/restore-boot.sh`
+- [x] Implement mocked test suite `tests/test_backup_preflight.sh` and verify all checks pass
+- [x] Review diff minimality and run checks
+- [x] Write changelog note in `vault/changelog/`

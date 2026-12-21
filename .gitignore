@@ -9,3 +9,9 @@
 .claude/logs/
 .worktrees/
 # --- end rich-plugin ---
+
+# Device-unique backups and extracted firmware blobs (never commit)
+backups/
+firmware/
+*.img
+
