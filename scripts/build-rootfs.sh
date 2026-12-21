@@ -10,6 +10,7 @@ BASE_INCLUDES=(systemd systemd-sysv ca-certificates)
 EXTRA_PACKAGES=(
   openssh-server sudo curl iproute2 iputils-ping network-manager
   wpasupplicant initramfs-tools e2fsprogs kmod udev parted zstd ufw
+  rmtfs tqftpserv qrtr-tools wireless-regdb iw
 )
 INITIAL_PASSWORD="vayu"
 
@@ -303,7 +304,20 @@ ExecStart=/bin/sh -c 'resize2fs $(findmnt -n -o SOURCE /) && touch /etc/vayu-roo
 WantedBy=multi-user.target
 EOF
 
-chroot_run systemctl enable ssh NetworkManager vayu-resize-root.service
+sudo tee "$ROOTFS_DIR/etc/systemd/system/vayu-screen-off.service" >/dev/null <<'EOF'
+[Unit]
+Description=Turn off Poco X3 Pro LCD backlight for headless server mode
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'for b in /sys/class/backlight/*/brightness; do [ -w "$b" ] && echo 0 > "$b"; done'
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+chroot_run systemctl enable ssh NetworkManager vayu-resize-root.service vayu-screen-off.service qrtr-ns rmtfs tqftpserv
 
 echo "build-rootfs: configuring networking, SSH hardening and firewall"
 sudo bash "$SCRIPT_DIR/configure-network.sh" --rootfs "$ROOTFS_DIR" "${NETWORK_ARGS[@]}"
