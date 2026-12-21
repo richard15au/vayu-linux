@@ -6,7 +6,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 
 PANELS=(tianma huaxing)
-CMDLINE="root=LABEL=vayu-root rw rootwait console=tty0"
+CMDLINE="root=LABEL=vayu-root rw rootwait console=tty0 clk_ignore_unused pd_ignore_unused"
 # Fastboot offsets verified for the Xiaomi Poco X3 Pro (vayu).
 PAGESIZE=4096
 BASE=0x00000000

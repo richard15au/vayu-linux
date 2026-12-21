@@ -7,6 +7,7 @@ REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 
 KERNEL_REPO="${KERNEL_REPO:-https://gitlab.postmarketos.org/soc/qualcomm-sm8150/linux.git}"
 KERNEL_BRANCH="${KERNEL_BRANCH:-v7.0.0-sm8150}"
+BASE_CONFIG="$REPO_ROOT/config/kernel/sm8150-base.config"
 FRAGMENT="$REPO_ROOT/config/kernel/vayu-server.fragment"
 SOURCE_DIR="$REPO_ROOT/.cache/linux"
 OUT_ROOT="$REPO_ROOT/build/kernel"
@@ -142,7 +143,12 @@ kernel_make() {
 }
 
 mkdir -p "$BUILD_DIR"
-kernel_make defconfig
+if [[ -f "$BASE_CONFIG" ]]; then
+  cp "$BASE_CONFIG" "$BUILD_DIR/.config"
+  kernel_make olddefconfig
+else
+  kernel_make defconfig
+fi
 ( cd "$SOURCE_DIR" && "$MERGE_CONFIG" -m -O "$BUILD_DIR" "$BUILD_DIR/.config" "$FRAGMENT" )
 kernel_make olddefconfig
 kernel_make -j"$JOBS" Image.gz qcom/sm8150-xiaomi-vayu-tianma.dtb qcom/sm8150-xiaomi-vayu-huaxing.dtb modules
