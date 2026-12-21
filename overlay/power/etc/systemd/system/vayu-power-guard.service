@@ -1,0 +1,7 @@
+[Unit]
+Description=Limit battery charging and shut down on a critical UPS battery
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vayu-power-guard.sh --once

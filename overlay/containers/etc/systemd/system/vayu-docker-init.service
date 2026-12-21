@@ -1,0 +1,12 @@
+[Unit]
+Description=Install Docker and enable the daemon on first boot
+ConditionPathExists=!/etc/vayu-docker-ready
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'apt-get install -y docker.io docker-compose && usermod -aG docker @ADMIN_USER@ && systemctl enable --now docker && touch /etc/vayu-docker-ready'
+
+[Install]
+WantedBy=multi-user.target
