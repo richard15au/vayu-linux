@@ -1,0 +1,11 @@
+[Unit]
+Description=Configure the vayu USB Ethernet gadget (usb0)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/vayu-usb-gadget.sh
+
+[Install]
+WantedBy=multi-user.target

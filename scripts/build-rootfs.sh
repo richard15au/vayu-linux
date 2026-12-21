@@ -9,7 +9,7 @@ MIRROR="http://deb.debian.org/debian"
 BASE_INCLUDES=(systemd systemd-sysv ca-certificates)
 EXTRA_PACKAGES=(
   openssh-server sudo curl iproute2 iputils-ping network-manager
-  wpasupplicant initramfs-tools e2fsprogs kmod udev parted zstd
+  wpasupplicant initramfs-tools e2fsprogs kmod udev parted zstd ufw
 )
 INITIAL_PASSWORD="vayu"
 
@@ -19,6 +19,9 @@ SUITE="bookworm"
 TARGET_HOSTNAME="vayu-server"
 ADMIN_USER="vayu"
 SSH_KEY=""
+USB_IP="172.16.42.1/24"
+WIFI_SSID=""
+WIFI_PSK_FILE=""
 FIRMWARE_DIR=""
 IMAGE_SIZE_MB=2048
 DRY_RUN=0
@@ -27,6 +30,7 @@ usage() {
   cat <<'USAGE'
 Usage: scripts/build-rootfs.sh --kernel-dir DIR [--out-dir DIR] [--suite NAME]
                                [--hostname NAME] [--user NAME] [--ssh-key FILE]
+                               [--usb-ip CIDR] [--wifi-ssid SSID] [--wifi-psk-file FILE]
                                [--firmware-dir DIR] [--image-size-mb N] [--dry-run]
 
 Bootstraps a headless Debian ARM64 rootfs with debootstrap, installs the staged
@@ -40,6 +44,9 @@ the root filesystem on first boot, then writes <out-dir>/initrd.img and
   --hostname NAME      target hostname (default: vayu-server)
   --user NAME          admin user to create (default: vayu)
   --ssh-key FILE       public key for the admin user (default: password 'vayu', expired)
+  --usb-ip CIDR        IPv4/CIDR for the USB gadget interface (default: 172.16.42.1/24)
+  --wifi-ssid SSID     create a NetworkManager Wi-Fi profile for SSID
+  --wifi-psk-file FILE read the Wi-Fi passphrase from FILE (required with --wifi-ssid)
   --firmware-dir DIR   extra firmware blobs to copy into /lib/firmware
   --image-size-mb N    size of the raw ext4 image in MiB (default: 2048)
   --dry-run            print the resolved settings and planned commands, then exit
@@ -81,6 +88,21 @@ while [[ $# -gt 0 ]]; do
       SSH_KEY="$2"
       shift 2
       ;;
+    --usb-ip)
+      [[ $# -ge 2 && -n "$2" ]] || die "--usb-ip requires an IPv4 CIDR"
+      USB_IP="$2"
+      shift 2
+      ;;
+    --wifi-ssid)
+      [[ $# -ge 2 && -n "$2" ]] || die "--wifi-ssid requires an SSID"
+      WIFI_SSID="$2"
+      shift 2
+      ;;
+    --wifi-psk-file)
+      [[ $# -ge 2 && -n "$2" ]] || die "--wifi-psk-file requires a file"
+      WIFI_PSK_FILE="$2"
+      shift 2
+      ;;
     --firmware-dir)
       [[ $# -ge 2 && -n "$2" ]] || die "--firmware-dir requires a directory"
       FIRMWARE_DIR="$2"
@@ -109,6 +131,18 @@ done
 if [[ -n "$SSH_KEY" ]]; then
   [[ -s "$SSH_KEY" ]] || die "ssh key not found or empty: $SSH_KEY"
 fi
+[[ "$USB_IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$ ]] \
+  || die "--usb-ip must look like an IPv4 CIDR (e.g. 172.16.42.1/24), got: $USB_IP"
+[[ "$WIFI_SSID" != *[[:cntrl:]]* ]] || die "--wifi-ssid must not contain control characters"
+if [[ -n "$WIFI_PSK_FILE" ]]; then
+  [[ -s "$WIFI_PSK_FILE" ]] || die "wifi psk file not found or empty: $WIFI_PSK_FILE"
+fi
+if [[ -n "$WIFI_SSID" && -z "$WIFI_PSK_FILE" ]]; then
+  die "--wifi-ssid requires --wifi-psk-file (secrets are never taken from the environment here)"
+fi
+if [[ -n "$WIFI_PSK_FILE" && -z "$WIFI_SSID" ]]; then
+  die "--wifi-psk-file requires --wifi-ssid"
+fi
 if [[ -n "$FIRMWARE_DIR" ]]; then
   [[ -d "$FIRMWARE_DIR" ]] || die "firmware directory not found: $FIRMWARE_DIR"
 fi
@@ -122,6 +156,14 @@ OUT_DIR="${OUT_DIR:-$REPO_ROOT/build/images/$KREL}"
 ROOTFS_DIR="$OUT_DIR/rootfs"
 INCLUDE_CSV=$(IFS=,; echo "${BASE_INCLUDES[*]}")
 
+NETWORK_ARGS=(--usb-ip "$USB_IP")
+if [[ -n "$WIFI_SSID" ]]; then
+  NETWORK_ARGS+=(--wifi-ssid "$WIFI_SSID" --wifi-psk-file "$WIFI_PSK_FILE")
+fi
+if [[ -n "$SSH_KEY" ]]; then
+  NETWORK_ARGS+=(--disable-password-auth)
+fi
+
 if [[ "$DRY_RUN" -eq 1 ]]; then
   echo "build-rootfs: dry run, nothing will be bootstrapped"
   printf '  suite:         %s\n' "$SUITE"
@@ -133,6 +175,8 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   printf '  image-size-mb: %s\n' "$IMAGE_SIZE_MB"
   printf '  firmware-dir:  %s\n' "${FIRMWARE_DIR:-<none>}"
   printf '  ssh-key:       %s\n' "${SSH_KEY:-<none>}"
+  printf '  usb-ip:        %s\n' "$USB_IP"
+  printf '  wifi-ssid:     %s\n' "${WIFI_SSID:-<none>}"
   printf '  mirror:        %s\n' "$MIRROR"
   echo "planned commands:"
   printf '  sudo debootstrap --arch=arm64 --include=%s %s %s %s\n' \
@@ -158,6 +202,8 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   fi
   printf '  write /etc/systemd/system/vayu-resize-root.service\n'
   printf '  sudo chroot %s systemctl enable ssh NetworkManager vayu-resize-root.service\n' "$ROOTFS_DIR"
+  printf '  sudo bash %s/configure-network.sh --rootfs %s %s\n' \
+    "$SCRIPT_DIR" "$ROOTFS_DIR" "${NETWORK_ARGS[*]}"
   printf '  sudo chroot %s update-initramfs -c -k %s\n' "$ROOTFS_DIR" "$KREL"
   printf '  copy %s/boot/initrd.img-%s to %s/initrd.img\n' "$ROOTFS_DIR" "$KREL" "$OUT_DIR"
   printf '  sudo truncate -s %sM <work>/rootfs.raw\n' "$IMAGE_SIZE_MB"
@@ -258,6 +304,9 @@ WantedBy=multi-user.target
 EOF
 
 chroot_run systemctl enable ssh NetworkManager vayu-resize-root.service
+
+echo "build-rootfs: configuring networking, SSH hardening and firewall"
+sudo bash "$SCRIPT_DIR/configure-network.sh" "${NETWORK_ARGS[@]}"
 
 echo "build-rootfs: generating initramfs for $KREL"
 chroot_run update-initramfs -c -k "$KREL"
