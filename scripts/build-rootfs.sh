@@ -308,6 +308,12 @@ chroot_run systemctl enable ssh NetworkManager vayu-resize-root.service
 echo "build-rootfs: configuring networking, SSH hardening and firewall"
 sudo bash "$SCRIPT_DIR/configure-network.sh" "${NETWORK_ARGS[@]}"
 
+echo "build-rootfs: configuring battery charge limit and UPS power guard"
+sudo bash "$SCRIPT_DIR/configure-power.sh" --rootfs "$ROOTFS_DIR"
+
+echo "build-rootfs: configuring Docker runtime and health CLI"
+sudo bash "$SCRIPT_DIR/configure-containers.sh" --rootfs "$ROOTFS_DIR" --user "$ADMIN_USER"
+
 echo "build-rootfs: generating initramfs for $KREL"
 chroot_run update-initramfs -c -k "$KREL"
 INITRD_SRC="$ROOTFS_DIR/boot/initrd.img-$KREL"
